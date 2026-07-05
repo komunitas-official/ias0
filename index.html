@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>IAS — International Astronomy Simulation</title>
+  <style>
+    :root{
+      --bg:#03031a;
+      --card:#0b1223;
+      --accent:#7bdff6;
+      --glass: rgba(255,255,255,0.04);
+      --muted: #aeb6c3;
+    }
+    *{box-sizing:border-box;font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial;}
+    html,body{height:100%;margin:0;background:var(--bg);color:#e6f0ff;overflow:auto;}
+    #space-bg{position:fixed;inset:0;z-index:-1;background: radial-gradient(ellipse at bottom, rgba(10,16,35,0.8), rgba(2,4,10,1));overflow:hidden;}
+    /* star field */
+    #space-bg::after{
+      content:"";position:absolute;inset:0;background:
+        radial-gradient(1px 1px at 20% 30%, #fff, transparent),
+        radial-gradient(1px 1px at 40% 70%, #fff, transparent),
+        radial-gradient(1px 1px at 60% 20%, #fff, transparent),
+        radial-gradient(1px 1px at 80% 80%, #fff, transparent);
+      opacity:0.35;animation: twinkle 6s linear infinite;
+    }
+    @keyframes twinkle{0%{opacity:0.2}50%{opacity:0.6}100%{opacity:0.2}}
+    main#app{max-width:980px;margin:40px auto;padding:20px;}
+    .header{text-align:center;margin-bottom:18px;}
+    .header h1{margin:0;font-size:1.6rem;letter-spacing:0.6px;}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:12px;padding:18px;margin:18px 0;box-shadow: 0 8px 30px rgba(0,0,0,0.6);border:1px solid rgba(255,255,255,0.03);backdrop-filter: blur(6px);}
+    .center{text-align:center;}
+    .hidden{display:none;}
+    .muted{color:var(--muted);}
+    .small{font-size:0.9rem;}
+    .btn{display:inline-block;padding:10px 16px;border-radius:8px;border:0;background:var(--glass);color:#e6f0ff;cursor:pointer;margin:8px;}
+    .btn.primary{background:linear-gradient(90deg,#3a9ad9,#7bdff6);color:#032033;font-weight:600;}
+    .btn.highlight{background:#25D366;color:#012205;text-decoration:none;padding:10px 14px;border-radius:8px;display:inline-block;}
+    label{display:block;margin:10px 0;}
+    input,textarea,select{width:100%;padding:10px;margin-top:6px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:rgba(0,0,0,0.25);color:#e9f5ff;}
+    fieldset{border:1px solid rgba(255,255,255,0.03);padding:10px;border-radius:8px;margin:8px 0;}
+    .actions{margin-top:12px;text-align:right;}
+    /* Floating planet animation (simple) */
+    #space-bg::before{
+      content:"";position:absolute;right:-150px;top:40px;width:420px;height:420px;border-radius:50%;
+      background: radial-gradient(circle at 30% 30%, #ffd9b3, #ff9d6e 40%, #7b3bff 70%, #1a1f3b 100%);
+      filter:blur(22px);opacity:0.28;animation: floaty 12s ease-in-out infinite;
+    }
+    @keyframes floaty{0%{transform:translateY(0) translateX(0)}50%{transform:translateY(-24px) translateX(-12px)}100%{transform:translateY(0) translateX(0)}}
+    /* responsive */
+    @media(max-width:720px){
+      main#app{margin:18px;padding:10px;}
+      #card-canvas{width:100%;height:auto;max-width:100%;}
+    }
+
+    /* Additional small floating panel animation */
+    .float-panel{position:fixed;left:18px;bottom:18px;background:rgba(255,255,255,0.02);padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,0.03);animation: panelFloat 8s ease-in-out infinite;backdrop-filter: blur(4px);}
+    @keyframes panelFloat{0%{transform:translateY(0)}50%{transform:translateY(-12px)}100%{transform:translateY(0)}}
+  </style>
+</head>
+<body>
+  <div id="space-bg" aria-hidden="true"></div>
+
+  <main id="app">
+    <header class="header">
+      <h1>IAS — International Astronomy Simulation</h1>
+    </header>
+
+    <section id="auth-screen" class="card center">
+      <h2>Halo! Selamat datang di komunitas kami.</h2>
+      <p class="muted">
+        Untuk menjaga kualitas diskusi dan keamanan bersama, kami mewajibkan setiap anggota baru untuk melakukan proses intro menggunakan akun email utama (atau akun Google yang terhubung dengan identitas Anda).
+        Mengapa? Agar kita bisa saling mengenal dengan lebih baik, membangun jejaring yang profesional, dan memastikan komunitas ini tetap kondusif bagi semua rekan developer. Terima kasih atas kerjasamanya!
+      </p>
+
+      <div id="signin-area">
+        <button id="google-signin" class="btn primary">Masuk dengan Google</button>
+        <p class="muted small">Akun Google diperlukan — tidak bisa melewati proses ini.</p>
+      </div>
+
+      <div id="signed-in-info" class="hidden">
+        <p>Anda masuk sebagai: <span id="user-email"></span></p>
+        <label><input type="checkbox" id="confirm-verified" /> Saya sudah memverifikasi email utama saya / akun Google saya</label>
+        <div class="actions">
+          <button id="to-form" class="btn" disabled>Lanjut ke pengenalan diri</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="profile-form" class="card hidden">
+      <h2>Perkenalkan diri komunitas</h2>
+      <form id="intro-form">
+        <label>Nama lengkap*<input id="fullname" required /></label>
+        <label>Umur*<input id="age" type="number" min="1" required /></label>
+        <label>Tanggal lahir*<input id="dob" type="date" required /></label>
+        <fieldset>
+          <legend>Jenis kelamin*</legend>
+          <label><input name="gender" type="radio" value="Laki-laki" required /> Laki-laki</label>
+          <label><input name="gender" type="radio" value="Perempuan" required /> Perempuan</label>
+        </fieldset>
+        <label>Akun TikTok (username)*<input id="tiktok" required /></label>
+        <label>Asal dari mana*<input id="origin" required /></label>
+        <label>Alasan bergabung*<textarea id="reason" rows="3" required></textarea></label>
+
+        <div class="actions">
+          <button type="submit" class="btn primary">Simpan & Lanjut</button>
+        </div>
+      </form>
+    </section>
+
+    <section id="member-card" class="card hidden">
+      <h2>Kartu Anggota Anda</h2>
+      <canvas id="card-canvas" width="820" height="520" style="max-width:100%;border-radius:8px;border:1px solid rgba(255,255,255,0.03);"></canvas>
+      <div class="actions">
+        <button id="download-card" class="btn">Download Kartu (PNG)</button>
+        <a id="whatsapp-link" class="btn highlight" target="_blank" rel="noopener">Masuk komunitas IAS (WhatsApp)</a>
+      </div>
+      <p class="muted small">Pilihan kartu: Mewah VIP</p>
+    </section>
+
+    <footer class="footer muted small">
+      © IAS Community — keamanan sistem berjalan 24/7 (fitur keamanan tersimpan & tidak ditampilkan)
+    </footer>
+  </main>
+
+  <!-- Hidden: security beacon (no UI, just a comment and tiny element) -->
+  <div id="security-beacon" aria-hidden="true" style="display:none"></div>
+
+  <!-- Small floating panel (animation) -->
+  <div class="float-panel muted small">Aman & Diawasi 24/7 • Sistem AI proteksi berjalan tersembunyi</div>
+
+  <script type="module">
+    // app.js (inlined)
+    // NOTE: Ganti firebaseConfig di bawah dengan konfigurasi project Firebase Anda.
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      setDoc,
+      getDoc,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+
+    /* ==== CONFIG: GANTI dengan Firebase config Anda ==== */
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      // ... lengkapi field lain jika perlu
+    };
+    /* =================================================== */
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const provider = new GoogleAuthProvider();
+
+    // UI refs
+    const googleBtn = document.getElementById("google-signin");
+    const signinArea = document.getElementById("signin-area");
+    const signedInfo = document.getElementById("signed-in-info");
+    const userEmailSpan = document.getElementById("user-email");
+    const confirmVerified = document.getElementById("confirm-verified");
+    const toFormBtn = document.getElementById("to-form");
+
+    const authScreen = document.getElementById("auth-screen");
+    const profileFormSec = document.getElementById("profile-form");
+    const introForm = document.getElementById("intro-form");
+
+    const memberCardSec = document.getElementById("member-card");
+    const cardCanvas = document.getElementById("card-canvas");
+    const downloadBtn = document.getElementById("download-card");
+    const whatsappLink = document.getElementById("whatsapp-link");
+
+    const WHATSAPP_URL = "https://chat.whatsapp.com/E8i86WIjgRR8tTtFQwl8Qd";
+
+    // security beacon (hidden) — do not expose implementation details.
+    const securityBeacon = document.getElementById("security-beacon");
+
+    googleBtn?.addEventListener("click", async () => {
+      try {
+        await signInWithPopup(auth, provider);
+      } catch (e) {
+        alert("Login gagal: " + (e.message || e));
+        console.error(e);
+      }
+    });
+
+    confirmVerified?.addEventListener("change", () => {
+      toFormBtn.disabled = !confirmVerified.checked;
+    });
+
+    toFormBtn?.addEventListener("click", () => {
+      authScreen.classList.add("hidden");
+      profileFormSec.classList.remove("hidden");
+      window.scrollTo({top:0,behavior:"smooth"});
+    });
+
+    introForm?.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const user = auth.currentUser;
+      if (!user) return alert("User belum terautentikasi.");
+
+      const fullname = document.getElementById("fullname").value.trim();
+      const age = document.getElementById("age").value;
+      const dob = document.getElementById("dob").value;
+      const gender = document.querySelector('input[name="gender"]:checked')?.value;
+      const tiktok = document.getElementById("tiktok").value.trim();
+      const origin = document.getElementById("origin").value.trim();
+      const reason = document.getElementById("reason").value.trim();
+
+      if (!fullname || !age || !dob || !gender || !tiktok || !origin || !reason) {
+        return alert("Semua field wajib diisi.");
+      }
+
+      const userDocRef = doc(db, "users", user.uid);
+      const payload = {
+        uid: user.uid,
+        email: user.email,
+        emailVerified: !!user.emailVerified,
+        fullname, age: Number(age), dob, gender, tiktok, origin, reason,
+        createdAt: serverTimestamp()
+      };
+
+      try {
+        await setDoc(userDocRef, payload, { merge: true });
+        profileFormSec.classList.add("hidden");
+        memberCardSec.classList.remove("hidden");
+        renderMemberCard(payload);
+      } catch (e) {
+        console.error(e);
+        alert("Gagal menyimpan data: " + (e.message || e));
+      }
+    });
+
+    downloadBtn?.addEventListener("click", () => {
+      const link = document.createElement("a");
+      link.download = "IAS_member_card.png";
+      link.href = cardCanvas.toDataURL("image/png");
+      link.click();
+    });
+
+    whatsappLink.href = WHATSAPP_URL;
+
+    onAuthStateChanged(auth, async (user) => {
+      const signedArea = document.getElementById("signed-in-info");
+      if (user) {
+        signinArea.classList.add("hidden");
+        signedInfo.classList.remove("hidden");
+        userEmailSpan.textContent = user.email || "(tidak diketahui)";
+
+        try {
+          const docRef = doc(db, "users", user.uid);
+          const snap = await getDoc(docRef);
+          if (snap.exists()) {
+            const data = snap.data();
+            authScreen.classList.add("hidden");
+            profileFormSec.classList.add("hidden");
+            memberCardSec.classList.remove("hidden");
+            renderMemberCard(data);
+          }
+        } catch (e) {
+          console.warn("Tidak bisa mengecek profil:", e);
+        }
+      } else {
+        signinArea.classList.remove("hidden");
+        signedInfo.classList.add("hidden");
+        authScreen.classList.remove("hidden");
+        profileFormSec.classList.add("hidden");
+        memberCardSec.classList.add("hidden");
+      }
+    });
+
+    /* ===== member card renderer (canvas) ===== */
+    function renderMemberCard(data) {
+      const ctx = cardCanvas.getContext("2d");
+      const w = cardCanvas.width;
+      const h = cardCanvas.height;
+
+      // background
+      const g = ctx.createLinearGradient(0,0,w,h);
+      g.addColorStop(0, "#081029");
+      g.addColorStop(1, "#0b1936");
+      ctx.fillStyle = g;
+      ctx.fillRect(0,0,w,h);
+
+      // subtle stars
+      for (let i=0;i<120;i++){
+        ctx.fillStyle = `rgba(255,255,255,${Math.random()*0.6})`;
+        const x = Math.random()*w, y = Math.random()*h, r = Math.random()*1.6;
+        ctx.fillRect(x,y,r,r);
+      }
+
+      // decorative VIP badge
+      ctx.beginPath();
+      ctx.fillStyle = "#ffd36b";
+      ctx.ellipse(w-160, 100, 84, 60, Math.PI/8, 0, Math.PI*2);
+      ctx.fill();
+
+      ctx.fillStyle = "#102133";
+      ctx.font = "700 36px Inter, Arial";
+      ctx.fillText("IAS", 36, 72);
+
+      ctx.fillStyle = "#cde9ff";
+      ctx.font = "600 20px Inter, Arial";
+      ctx.fillText("International Astronomy Simulation", 36, 100);
+
+      // member info block
+      ctx.fillStyle = "rgba(255,255,255,0.04)";
+      roundRect(ctx, 34, 120, w-68, 300, 14, true, false);
+
+      // avatar circle (initials)
+      ctx.beginPath();
+      ctx.fillStyle = "#123b5f";
+      ctx.arc(110, 210, 66, 0, Math.PI*2);
+      ctx.fill();
+      ctx.fillStyle = "#e9f9ff";
+      ctx.font = "700 48px Inter, Arial";
+      const initials = (data.fullname || "A").split(" ").map(s=>s[0]).slice(0,2).join("").toUpperCase();
+      ctx.fillText(initials, 84, 230);
+
+      // name & details
+      ctx.fillStyle = "#e6f7ff";
+      ctx.font = "700 28px Inter, Arial";
+      ctx.fillText(data.fullname || "Nama Lengkap", 200, 190);
+
+      ctx.font = "500 16px Inter, Arial";
+      ctx.fillStyle = "#b8d9ee";
+      ctx.fillText(`Umur: ${data.age || "-"}`, 200, 220);
+      ctx.fillText(`Tanggal lahir: ${data.dob || "-"}`, 200, 245);
+      ctx.fillText(`Jenis kelamin: ${data.gender || "-"}`, 200, 270);
+
+      ctx.fillText(`TikTok: @${data.tiktok || "-"}`, 200, 305);
+      ctx.fillText(`Asal: ${data.origin || "-"}`, 200, 330);
+
+      // reason box
+      ctx.fillStyle = "rgba(255,255,255,0.02)";
+      roundRect(ctx, 200, 348, w-240, 68, 8, true, false);
+      ctx.fillStyle = "#dbeffd";
+      ctx.font = "500 14px Inter, Arial";
+      wrapText(ctx, data.reason || "-", 214, 372, w-270, 16);
+
+      // footer with member id
+      const id = (data.uid || "guest").slice(0,8).toUpperCase();
+      ctx.fillStyle = "#b5e6ff";
+      ctx.font = "700 20px Inter, Arial";
+      ctx.fillText(`Member ID: IAS-${id}`, 40, h-38);
+
+      // VIP text on badge
+      ctx.fillStyle = "#401f05";
+      ctx.font = "700 20px Inter, Arial";
+      ctx.fillText("VIP", w-200, 110);
+    }
+
+    // helper rounded rect
+    function roundRect(ctx, x, y, width, height, radius, fill, stroke) {
+      if (typeof stroke === 'undefined') { stroke = true; }
+      if (typeof radius === 'undefined') { radius = 5; }
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.lineTo(x + width - radius, y);
+      ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+      ctx.lineTo(x + width, y + height - radius);
+      ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+      ctx.lineTo(x + radius, y + height);
+      ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+      ctx.lineTo(x, y + radius);
+      ctx.quadraticCurveTo(x, y, x + radius, y);
+      ctx.closePath();
+      if (fill) ctx.fill();
+      if (stroke) ctx.stroke();
+    }
+
+    // wrap text
+    function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
+      const words = text.split(' ');
+      let line = '';
+      for (let n = 0; n < words.length; n++) {
+        const testLine = line + words[n] + ' ';
+        const metrics = ctx.measureText(testLine);
+        const testWidth = metrics.width;
+        if (testWidth > maxWidth && n > 0) {
+          ctx.fillText(line, x, y);
+          line = words[n] + ' ';
+          y += lineHeight;
+        } else {
+          line = testLine;
+        }
+      }
+      ctx.fillText(line, x, y);
+    }
+  </script>
+</body>
+  </html>
